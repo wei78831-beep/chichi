@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>奇奇桌寵 — 互動預覽試玩</title>
+  <style>
+    :root {
+      --bg: #fff8ee;
+      --card: #ffffff;
+      --brown: #3a261b;
+      --caramel: #5d4037;
+      --muted: #7d6458;
+      --yellow: #f6c343;
+      --border: #efe4d4;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+      background: radial-gradient(circle at top, #fffdf9, #f7ebd9);
+      color: var(--brown);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding: 24px;
+    }
+    .phone-frame {
+      width: 360px;
+      height: 700px;
+      border-radius: 42px;
+      background: #2b211c;
+      padding: 12px;
+      box-shadow: 0 24px 54px rgba(58, 38, 27, 0.24);
+      position: relative;
+    }
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 32px;
+      overflow: hidden;
+      position: relative;
+      background: linear-gradient(160deg, #b8e1ff 0%, #e7f4ff 48%, #fff3dc 100%);
+    }
+    .notch {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100px;
+      height: 22px;
+      background: #2b211c;
+      border-radius: 999px;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .mock-icons {
+      padding: 58px 24px 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      opacity: 0.72;
+      pointer-events: none;
+    }
+    .mock-app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #46372f;
+    }
+    .mock-app span {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.75);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+    }
+    .dock {
+      position: absolute;
+      bottom: 18px;
+      left: 20px;
+      right: 20px;
+      height: 66px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.55);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+    canvas#stage {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      cursor: grab;
+    }
+    canvas#stage.dragging {
+      cursor: grabbing;
+    }
+    .panel {
+      width: 340px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 12px 32px rgba(58, 38, 27, 0.08);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+    }
+    .sub {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .badge {
+      display: inline-block;
+      background: #fff3d6;
+      border: 1px solid #f0d797;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .row {
+      margin: 12px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 14px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--caramel);
+    }
+    .btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      border: none;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #fff3d6;
+      color: var(--brown);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    button:hover { background: #ffe7ad; }
+    button:active { transform: scale(0.97); }
+    button.primary {
+      background: var(--caramel);
+      color: #fff;
+      grid-column: span 2;
+    }
+    button.primary:hover { background: #4a322b; }
+    .tips {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-frame">
+    <div class="phone-screen">
+      <div class="notch"></div>
+      <div class="mock-icons">
+        <div class="mock-app"><span>📷</span>相機</div>
+        <div class="mock-app"><span>💬</span>訊息</div>
+        <div class="mock-app"><span>🎵</span>音樂</div>
+        <div class="mock-app"><span>🗓️</span>行事曆</div>
+        <div class="mock-app"><span>🗺️</span>地圖</div>
+        <div class="mock-app"><span>📝</span>備忘錄</div>
+        <div class="mock-app"><span>🎮</span>遊戲</div>
+        <div class="mock-app"><span>⚙️</span>設定</div>
+      </div>
+      <div class="dock"></div>
+      <canvas id="stage" width="336" height="676"></canvas>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h1>🐱 奇奇桌寵 — 互動預覽</h1>
+    <p class="sub">這裡模擬了手機桌面環境，動作邏輯、物理重力、貼邊爬行與台詞都和 Android App 同步！</p>
+    <div class="badge" id="stateLabel">目前狀態：待機中</div>
+
+    <div class="row">
+      <span>奇奇大小</span>
+      <strong id="sizeLabel">108 px</strong>
+    </div>
+    <input id="sizeRange" type="range" min="72" max="156" value="108" />
+
+    <div class="row">
+      <label for="chkGravity">重力與丟拋反彈</label>
+      <input id="chkGravity" type="checkbox" checked />
+    </div>
+    <div class="row">
+      <label for="chkClimb">自動貼牆爬行</label>
+      <input id="chkClimb" type="checkbox" checked />
+    </div>
+
+    <div class="btns">
+      <button class="primary" id="btnPet">✋ 摸摸奇奇（看反應）</button>
+      <button id="btnSleep">💤 翻肚睡覺</button>
+      <button id="btnWalk">🐾 開始散步</button>
+      <button id="btnClimb">🧗 貼右牆爬</button>
+      <button id="btnReset">⬇️ 回到底部</button>
+    </div>
+
+    <div class="tips">
+      <strong>試玩操作：</strong><br />
+      • <strong>點一下奇奇</strong>：跳躍、冒粉紅愛心＋隨機台詞泡泡<br />
+      • <strong>點兩下奇奇</strong>：叫醒睡著的奇奇或開心撒嬌<br />
+      • <strong>按住拖曳甩開</strong>：從腋下拎起，放手會掉落彈跳或吸在左右牆面往上爬！
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const stateLabel = document.getElementById("stateLabel");
+    const sizeRange = document.getElementById("sizeRange");
+    const sizeLabel = document.getElementById("sizeLabel");
+    const chkGravity = document.getElementById("chkGravity");
+    const chkClimb = document.getElementById("chkClimb");
+
+    const QUOTES = [
+      "喵～本喵奇奇駕到！",
+      "罐罐勒？別光顧著滑手機！",
+      "摸摸下巴…準你摸三秒喔。",
+      "看我黃色大鈴鐺亮不亮？",
+      "好睏喔…找個角落翻肚睡一下。",
+      "別一直點我啦，會害羞捏！",
+      "呼嚕呼嚕…今天也有乖乖嗎？",
+      "抓我幹嘛！本喵也是有尊嚴的！",
+      "螢幕上面風景還不錯嘛～",
+      "喂～該起來喝水休息了吧！",
+      "再不開罐罐我就把螢幕踩花喔！",
+      "最喜歡黏著你了喵 ♥"
+    ];
+
+    const spriteNames = ["idle_1", "idle_2", "walk_1", "walk_2", "happy", "sleep", "drag", "climb"];
+    const sprites = {};
+    let loadedCount = 0;
+    for (const name of spriteNames) {
+      const img = new Image();
+      img.src = `../app/src/main/res/drawable-nodpi/qiqi_${name}.png`;
+      img.onload = () => { loadedCount++; };
+      sprites[name] = img;
+    }
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const TOP_INSET = 42;
+    const BOTTOM_INSET = 18;
+
+    let petSize = 108;
+    let state = "IDLE";
+    let facingRight = true;
+    let climbUp = true;
+    let stateTimer = 0;
+    let stateDuration = 2.4;
+    let animTime = 0;
+
+    let x = (W - petSize) * 0.5;
+    let y = H - BOTTOM_INSET - petSize;
+    let vx = 0;
+    let vy = 0;
+    let scaleX = 1;
+    let scaleY = 1;
+    let rotation = 0;
+
+    let bubble = null;
+    const hearts = [];
+    const zzzs = [];
+    let zzzCooldown = 0;
+
+    let dragging = false;
+    let dragMoved = false;
+    let downX = 0, downY = 0;
+    let offsetX = 0, offsetY = 0;
+    let dragSamples = [];
+    let lastTapTime = 0;
+
+    const stateNamesZh = {
+      IDLE: "待機發呆",
+      SIT_BLINK: "微笑眨眼",
+      WALK: "散步中",
+      HAPPY: "開心跳躍 ♥",
+      SLEEP: "翻肚睡覺 Zzz",
+      DRAG: "被拎起來了！",
+      FALL: "自由落體",
+      CLIMB_LEFT: "貼左牆攀爬",
+      CLIMB_RIGHT: "貼右牆攀爬"
+    };
+
+    function maxY() { return H - BOTTOM_INSET - petSize; }
+    function maxX() { return W - petSize; }
+
+    function showBubble(text) {
+      bubble = { text, life: 0, maxLife: 2.7 };
+    }
+
+    function spawnHearts(n = 5) {
+      for (let i = 0; i < n; i++) {
+        hearts.push({
+          x: x + petSize * 0.5 + (Math.random() - 0.5) * 34,
+          y: y + 10 + (Math.random() - 0.5) * 14,
+          vx: (Math.random() - 0.5) * 28,
+          vy: -(50 + Math.random() * 40),
+          life: 0,
+          maxLife: 1.0 + Math.random() * 0.4,
+          size: 16 + Math.random() * 6,
+          phase: Math.random() * 6.28
+        });
+      }
+    }
+
+    function setState(next, dur = 2.5) {
+      state = next;
+      stateTimer = 0;
+      stateDuration = dur;
+      stateLabel.textContent = "目前狀態：" + (stateNamesZh[state] || state);
+    }
+
+    function hitTestPet(px, py) {
+      return px >= x && px <= x + petSize && py >= y && py <= y + petSize;
+    }
+
+    function getCanvasPoint(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        px: (e.clientX - rect.left) * (W / rect.width),
+        py: (e.clientY - rect.top) * (H / rect.height)
+      };
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const { px, py } = getCanvasPoint(e);
+      if (!hitTestPet(px, py)) return;
+      canvas.setPointerCapture(e.pointerId);
+      dragging = true;
+      dragMoved = false;
+      downX = px;
+      downY = py;
+      offsetX = px - x;
+      offsetY = py - y;
+      dragSamples = [{ t: performance.now(), x, y }];
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const { px, py } = getCanvasPoint(e);
+      if (!dragMoved && Math.hypot(px - downX, py - downY) > 6) {
+        dragMoved = true;
+        canvas.classList.add("dragging");
+        setState("DRAG", 999);
+        if (Math.random() < 0.5) showBubble("抓我幹嘛！本喵也是有尊嚴的！");
+      }
+      if (dragMoved) {
+        const nx = Math.max(0, Math.min(maxX(), px - offsetX));
+        const ny = Math.max(TOP_INSET, Math.min(maxY(), py - offsetY));
+        const dx = nx - x;
+        x = nx;
+        y = ny;
+        rotation += ((-dx * 0.45) - rotation) * 0.35;
+        scaleX = 0.96;
+        scaleY = 1.05;
+        const now = performance.now();
+        dragSamples.push({ t: now, x, y });
+        dragSamples = dragSamples.filter(s => now - s.t <= 120);
+      }
+    });
+
+    canvas.addEventListener("pointerup", () => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove("dragging");
+
+      if (dragMoved) {
+        rotation = 0;
+        if (dragSamples.length >= 2) {
+          const a = dragSamples[0], b = dragSamples[dragSamples.length - 1];
+          const dt = Math.max(0.016, (b.t - a.t) / 1000);
+          vx = Math.max(-1400, Math.min(1400, (b.x - a.x) / dt));
+          vy = Math.max(-1400, Math.min(1400, (b.y - a.y) / dt));
+        } else {
+          vx = 0; vy = 0;
+        }
+        if (chkClimb.checked && y < maxY() - 10) {
+          if (x <= 14) { x = 0; vx = 0; vy = 0; climbUp = true; setState("CLIMB_LEFT", 4); return; }
+          if (x >= maxX() - 14) { x = maxX(); vx = 0; vy = 0; climbUp = true; setState("CLIMB_RIGHT", 4); return; }
+        }
+        if (chkGravity.checked && y < maxY() - 2) {
+          setState("FALL", 999);
+        } else {
+          setState("IDLE", 2);
+        }
+      } else {
+        const now = performance.now();
+        const wasSleep = state === "SLEEP";
+        if (now - lastTapTime < 280) {
+          lastTapTime = 0;
+          setState("HAPPY", 1.5);
+          scaleX = 1.15; scaleY = 0.87;
+          spawnHearts(8);
+          showBubble(wasSleep ? "唔…被你吵醒了啦！有罐罐嗎？" : "喵喵！最喜歡你摸摸了 ♥");
+        } else {
+          lastTapTime = now;
+          setState("HAPPY", 1.35);
+          scaleX = 1.14; scaleY = 0.88;
+          spawnHearts(5);
+          showBubble(QUOTES[Math.floor(Math.random() * QUOTES.length)]);
+        }
+      }
+    });
+
+    sizeRange.addEventListener("input", () => {
+      petSize = Number(sizeRange.value);
+      sizeLabel.textContent = `${petSize} px`;
+      x = Math.max(0, Math.min(maxX(), x));
+      y = Math.max(TOP_INSET, Math.min(maxY(), y));
+    });
+
+    document.getElementById("btnPet").onclick = () => {
+      setState("HAPPY", 1.4);
+      scaleX = 1.15; scaleY = 0.86;
+      spawnHearts(6);
+      showBubble(QUOTES[Math.floor(Math.random() * QUOTES.length)]);
+    };
+    document.getElementById("btnSleep").onclick = () => {
+      y = maxY(); vx = 0; vy = 0;
+      setState("SLEEP", 7);
+      showBubble("呼嚕…先翻肚睡一下 Zzz");
+    };
+    document.getElementById("btnWalk").onclick = () => {
+      y = maxY(); vx = 0; vy = 0;
+      setState("WALK", 4);
+    };
+    document.getElementById("btnClimb").onclick = () => {
+      x = maxX();
+      if (y >= maxY() - 10) y = maxY() - 40;
+      climbUp = true;
+      setState("CLIMB_RIGHT", 4.5);
+    };
+    document.getElementById("btnReset").onclick = () => {
+      x = (W - petSize) * 0.5;
+      y = maxY();
+      vx = 0; vy = 0;
+      setState("IDLE", 2.2);
+    };
+
+    function pickNextState() {
+      if (state === "CLIMB_LEFT" || state === "CLIMB_RIGHT") {
+        climbUp = !climbUp;
+        setState(state, 2.5 + Math.random() * 2);
+        return;
+      }
+      if (state === "HAPPY" || state === "SLEEP") {
+        setState("IDLE", 2 + Math.random() * 1.5);
+        return;
+      }
+      const r = Math.random();
+      if (state === "WALK") {
+        if (r < 0.55) setState("IDLE", 1.8 + Math.random() * 2);
+        else if (r < 0.82) setState("SIT_BLINK", 1.8 + Math.random() * 1.5);
+        else { facingRight = !facingRight; setState("WALK", 2.5 + Math.random() * 2.5); }
+      } else {
+        if (r < 0.22) setState("SLEEP", 6 + Math.random() * 4);
+        else if (r < 0.72) { if (Math.random() < 0.45) facingRight = !facingRight; setState("WALK", 2.5 + Math.random() * 3); }
+        else setState(state === "IDLE" ? "SIT_BLINK" : "IDLE", 1.8 + Math.random() * 1.6);
+      }
+    }
+
+    function pickSprite() {
+      if (state === "IDLE") return (animTime % 3.2) > 2.95 ? "idle_2" : "idle_1";
+      if (state === "SIT_BLINK") return (animTime % 1.8) < 0.7 ? "idle_2" : "idle_1";
+      if (state === "WALK") return (Math.floor(animTime * 5.2) % 2 === 0) ? "walk_1" : "walk_2";
+      if (state === "HAPPY") return "happy";
+      if (state === "SLEEP") return "sleep";
+      if (state === "DRAG" || state === "FALL") return "drag";
+      return "climb";
+    }
+
+    let lastTime = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      animTime += dt;
+      stateTimer += dt;
+      scaleX += (1 - scaleX) * Math.min(1, dt * 12);
+      scaleY += (1 - scaleY) * Math.min(1, dt * 12);
+      if (state !== "DRAG") rotation += (0 - rotation) * Math.min(1, dt * 12);
+
+      if (state !== "DRAG" && state !== "FALL" && stateTimer >= stateDuration) {
+        pickNextState();
+      }
+
+      if (state === "FALL") {
+        if (!chkGravity.checked) {
+          vx = 0; vy = 0; setState("IDLE", 2);
+        } else {
+          vy += 1700 * dt;
+          vx *= Math.max(0.85, 1 - 0.5 * dt);
+          x += vx * dt;
+          y += vy * dt;
+          if (x <= 0) { x = 0; vx = Math.abs(vx) * 0.55; }
+          else if (x >= maxX()) { x = maxX(); vx = -Math.abs(vx) * 0.55; }
+          if (y < TOP_INSET) { y = TOP_INSET; vy = Math.abs(vy) * 0.35; }
+          if (y >= maxY()) {
+            y = maxY();
+            if (Math.abs(vy) > 320) {
+              vy = -Math.abs(vy) * 0.28;
+              vx *= 0.65;
+              scaleX = 1.18; scaleY = 0.84;
+            } else {
+              vx = 0; vy = 0;
+              scaleX = 1.14; scaleY = 0.86;
+              setState("IDLE", 2.2);
+            }
+          }
+        }
+      } else if (state === "WALK") {
+        const speed = petSize * 0.62;
+        x += (facingRight ? 1 : -1) * speed * dt;
+        if (x <= 0) {
+          x = 0;
+          if (chkClimb.checked && Math.random() < 0.45) { climbUp = true; setState("CLIMB_LEFT", 4); }
+          else facingRight = true;
+        } else if (x >= maxX()) {
+          x = maxX();
+          if (chkClimb.checked && Math.random() < 0.45) { climbUp = true; setState("CLIMB_RIGHT", 4); }
+          else facingRight = false;
+        }
+      } else if (state === "CLIMB_LEFT" || state === "CLIMB_RIGHT") {
+        const isLeft = state === "CLIMB_LEFT";
+        x = isLeft ? 0 : maxX();
+        y += (climbUp ? -1 : 1) * petSize * 0.44 * dt;
+        if (y <= TOP_INSET) { y = TOP_INSET; climbUp = false; }
+        else if (y >= maxY()) { y = maxY(); facingRight = isLeft; setState("WALK", 3); }
+      }
+
+      if (bubble) {
+        bubble.life += dt;
+        if (bubble.life >= bubble.maxLife) bubble = null;
+      }
+
+      for (let i = hearts.length - 1; i >= 0; i--) {
+        const p = hearts[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) { hearts.splice(i, 1); continue; }
+        p.x += (p.vx + Math.sin(p.life * 6 + p.phase) * 16) * dt;
+        p.y += p.vy * dt;
+      }
+
+      if (state === "SLEEP") {
+        zzzCooldown -= dt;
+        if (zzzCooldown <= 0) {
+          zzzCooldown = 0.95;
+          zzzs.push({ x: x + petSize * 0.65, y: y + 14, life: 0, maxLife: 1.8 });
+        }
+      }
+      for (let i = zzzs.length - 1; i >= 0; i--) {
+        const z = zzzs[i];
+        z.life += dt;
+        if (z.life >= z.maxLife) { zzzs.splice(i, 1); continue; }
+        z.x += 12 * dt;
+        z.y -= 28 * dt;
+      }
+
+      render();
+      requestAnimationFrame(tick);
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, W, H);
+
+      const key = pickSprite();
+      const bmp = sprites[key];
+      if (bmp && bmp.complete) {
+        let offsetY = 0;
+        let sx = scaleX, sy = scaleY, rot = rotation;
+        if (state === "WALK") offsetY = -Math.abs(Math.sin(animTime * 9.5)) * petSize * 0.035;
+        else if (state === "HAPPY") offsetY = -Math.abs(Math.sin(animTime * 7.5)) * petSize * 0.1;
+        else if (state === "DRAG") rot += Math.sin(animTime * 8) * 3.5;
+        else if (state === "SLEEP") {
+          const b = Math.sin(animTime * 1.8) * 0.025;
+          sx += b; sy -= b * 0.5;
+        }
+
+        const flipX = state === "CLIMB_LEFT" || (state === "WALK" && !facingRight) || (state === "HAPPY" && !facingRight);
+        ctx.save();
+        const cx = x + petSize * 0.5;
+        const pivotY = y + (state === "DRAG" ? petSize * 0.2 : petSize * 0.92);
+        ctx.translate(cx, pivotY + offsetY);
+        ctx.rotate((rot * Math.PI) / 180);
+        ctx.scale(flipX ? -sx : sx, sy);
+        ctx.drawImage(bmp, -petSize * 0.5, -(pivotY - y), petSize, petSize);
+        ctx.restore();
+      }
+
+      for (const z of zzzs) {
+        const t = z.life / z.maxLife;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - t);
+        ctx.fillStyle = "#6D597A";
+        ctx.font = `bold ${13 + t * 5}px sans-serif`;
+        ctx.fillText("Z", z.x, z.y);
+        ctx.restore();
+      }
+
+      for (const h of hearts) {
+        const t = h.life / h.maxLife;
+        ctx.save();
+        ctx.globalAlpha = t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8;
+        ctx.fillStyle = "#FF6B8B";
+        ctx.textAlign = "center";
+        ctx.font = `${h.size}px sans-serif`;
+        ctx.fillText("♥", h.x, h.y);
+        ctx.restore();
+      }
+
+      if (bubble) {
+        const fade = Math.min(1, bubble.life / 0.16, (bubble.maxLife - bubble.life) / 0.3);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, fade);
+        ctx.font = "bold 13px 'Microsoft JhengHei', sans-serif";
+        const textW = ctx.measureText(bubble.text).width;
+        const boxW = Math.min(W - 24, textW + 24);
+        const boxH = 34;
+        const center = Math.max(boxW * 0.5 + 10, Math.min(W - boxW * 0.5 - 10, x + petSize * 0.5));
+        const bx = center - boxW * 0.5;
+        const by = Math.max(TOP_INSET + 4, y - boxH - 10);
+
+        ctx.fillStyle = "#FFFDF9";
+        ctx.strokeStyle = "#3A261B";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, boxW, boxH, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        const tipX = Math.max(bx + 14, Math.min(bx + boxW - 14, x + petSize * 0.5));
+        ctx.beginPath();
+        ctx.moveTo(tipX - 6, by + boxH - 1);
+        ctx.lineTo(tipX, by + boxH + 7);
+        ctx.lineTo(tipX + 6, by + boxH - 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(tipX - 6, by + boxH);
+        ctx.lineTo(tipX, by + boxH + 7);
+        ctx.lineTo(tipX + 6, by + boxH);
+        ctx.stroke();
+
+        ctx.fillStyle = "#3A261B";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(bubble.text, bx + boxW * 0.5, by + boxH * 0.5 + 1, boxW - 16);
+        ctx.restore();
+      }
+    }
+
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

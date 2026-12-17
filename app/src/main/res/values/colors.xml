@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cream_bg">#FFF8EE</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="caramel_brown">#5D4037</color>
+    <color name="warm_brown_text">#3A261B</color>
+    <color name="muted_brown_text">#7D6458</color>
+    <color name="qiqi_bell_yellow">#F6C343</color>
+    <color name="qiqi_collar_red">#9B2C2C</color>
+    <color name="soft_sand">#EFE4D4</color>
+    <color name="chip_bg">#FFF3D6</color>
+    <color name="status_green">#2E7D32</color>
+    <color name="status_amber">#B26A00</color>
+</resources>

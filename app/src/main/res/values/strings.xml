@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">奇奇桌寵</string>
+    <string name="pet_name">奇奇</string>
+    <string name="status_running">散步中 🐾</string>
+    <string name="status_stopped">休息中 💤</string>
+    <string name="btn_start_pet">召喚奇奇到螢幕</string>
+    <string name="btn_stop_pet">讓奇奇先去休息</string>
+    <string name="perm_granted">✅ 已開啟「顯示在其他應用程式上層」權限</string>
+    <string name="perm_missing">⚠️ 尚未開啟懸浮窗權限，奇奇才能在桌面散步喔</string>
+    <string name="btn_grant_perm">前往開啟權限</string>
+    <string name="section_behavior">外觀與物理設定</string>
+    <string name="label_size">奇奇大小</string>
+    <string name="switch_gravity">重力與丟拋物理（放開會掉落彈跳）</string>
+    <string name="switch_climb">自動貼牆爬行（靠近螢幕兩側會攀爬）</string>
+    <string name="switch_bubble">顯示對話泡泡與愛心特效</string>
+    <string name="section_quotes">奇奇的專屬台詞</string>
+    <string name="hint_new_quote">輸入想讓奇奇說的話…</string>
+    <string name="btn_add_quote">新增</string>
+    <string name="btn_reset_quotes">恢復預設台詞</string>
+    <string name="notif_channel_name">奇奇懸浮桌寵常駐通知</string>
+    <string name="notif_title">奇奇正在螢幕上散步 🐱</string>
+    <string name="notif_text">點奇奇會跳躍撒嬌，長按拖曳可以抓起來喔！</string>
+    <string name="notif_text_hidden">奇奇暫時躲起來了，點「喚回」就能再看到牠</string>
+    <string name="action_hide">暫時隱藏</string>
+    <string name="action_show">喚回奇奇</string>
+    <string name="action_ground">回到底部</string>
+    <string name="action_stop">關閉</string>
+</resources>

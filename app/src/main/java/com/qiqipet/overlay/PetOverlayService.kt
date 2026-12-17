@@ -1,0 +1,442 @@
+package com.qiqipet.overlay
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.graphics.Point
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.view.Choreographer
+import android.view.Gravity
+import android.view.WindowInsets
+import android.view.WindowManager
+import androidx.core.app.NotificationCompat
+
+class PetOverlayService : Service(), PetView.Listener {
+
+    companion object {
+        const val ACTION_START = "com.qiqipet.overlay.ACTION_START"
+        const val ACTION_STOP = "com.qiqipet.overlay.ACTION_STOP"
+        const val ACTION_TOGGLE_HIDE = "com.qiqipet.overlay.ACTION_TOGGLE_HIDE"
+        const val ACTION_RESET_GROUND = "com.qiqipet.overlay.ACTION_RESET_GROUND"
+        const val ACTION_SETTINGS_CHANGED = "com.qiqipet.overlay.ACTION_SETTINGS_CHANGED"
+
+        private const val CHANNEL_ID = "qiqi_pet_channel"
+        private const val NOTIF_ID = 1001
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+    }
+
+    private lateinit var windowManager: WindowManager
+    private lateinit var petView: PetView
+    private lateinit var effectView: EffectBubbleView
+    private lateinit var petParams: WindowManager.LayoutParams
+    private lateinit var effectParams: WindowManager.LayoutParams
+
+    private val stateMachine = PetStateMachine()
+    private val physics = PetPhysics()
+
+    private var gravityEnabled = true
+    private var climbEnabled = true
+    private var bubbleEnabled = true
+    private var isHidden = false
+
+    private var dragTouchOffsetX = 0f
+    private var dragTouchOffsetY = 0f
+
+    private var lastFrameNanos = 0L
+    private var viewsAttached = false
+
+    private val frameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!isRunning || !viewsAttached) return
+
+            if (lastFrameNanos == 0L) {
+                lastFrameNanos = frameTimeNanos
+            }
+            val dt = ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            lastFrameNanos = frameTimeNanos
+
+            if (!isHidden) {
+                stepSimulation(dt)
+            }
+
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSelfAndCleanup()
+                return START_NOT_STICKY
+            }
+
+            ACTION_TOGGLE_HIDE -> {
+                if (isRunning && viewsAttached) {
+                    isHidden = !isHidden
+                    val visibility = if (isHidden) android.view.View.GONE else android.view.View.VISIBLE
+                    petView.visibility = visibility
+                    effectView.visibility = visibility
+                    updateNotification()
+                }
+                return START_STICKY
+            }
+
+            ACTION_RESET_GROUND -> {
+                if (isRunning && viewsAttached) {
+                    isHidden = false
+                    petView.visibility = android.view.View.VISIBLE
+                    effectView.visibility = android.view.View.VISIBLE
+                    physics.initAtBottomCenter()
+                    stateMachine.onResetToGround()
+                    syncWindowPositions()
+                    updateNotification()
+                }
+                return START_STICKY
+            }
+
+            ACTION_SETTINGS_CHANGED -> {
+                reloadSettings()
+                return START_STICKY
+            }
+        }
+
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        startAsForeground()
+        reloadSettings()
+
+        if (!viewsAttached) {
+            setupOverlayViews()
+            isRunning = true
+            lastFrameNanos = 0L
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+            if (bubbleEnabled) {
+                effectView.showBubble("喵～奇奇來陪你囉！", 0.5f)
+            }
+        }
+
+        return START_STICKY
+    }
+
+    private fun startAsForeground() {
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, notification)
+        }
+    }
+
+    private fun setupOverlayViews() {
+        updateScreenMetrics()
+
+        petView = PetView(this, this)
+        effectView = EffectBubbleView(this)
+
+        val overlayType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+
+        petParams = WindowManager.LayoutParams(
+            physics.petSizePx,
+            physics.petSizePx,
+            overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+        }
+
+        val effectWidth = dpToPx(240)
+        val effectHeight = dpToPx(130)
+        effectParams = WindowManager.LayoutParams(
+            effectWidth,
+            effectHeight,
+            overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+        }
+
+        physics.initAtBottomCenter()
+        syncWindowPositions()
+
+        windowManager.addView(effectView, effectParams)
+        windowManager.addView(petView, petParams)
+        viewsAttached = true
+    }
+
+    private fun reloadSettings() {
+        val newSizePx = dpToPx(PetPrefs.getPetSizeDp(this))
+        gravityEnabled = PetPrefs.isGravityEnabled(this)
+        climbEnabled = PetPrefs.isClimbEnabled(this)
+        bubbleEnabled = PetPrefs.isBubbleEnabled(this)
+
+        val sizeChanged = physics.petSizePx != newSizePx
+        physics.petSizePx = newSizePx
+
+        if (viewsAttached && sizeChanged) {
+            petParams.width = newSizePx
+            petParams.height = newSizePx
+            physics.clampToBounds()
+            try {
+                windowManager.updateViewLayout(petView, petParams)
+            } catch (_: Exception) {
+            }
+            syncWindowPositions()
+        }
+    }
+
+    private fun stepSimulation(dt: Float) {
+        stateMachine.update(dt, physics.isOnGround, climbEnabled)
+        physics.step(dt, stateMachine, gravityEnabled, climbEnabled)
+
+        petView.updateRenderState(
+            state = stateMachine.state,
+            facingRight = stateMachine.facingRight,
+            animTime = stateMachine.animTime,
+            scaleX = physics.scaleX,
+            scaleY = physics.scaleY,
+            rotationDeg = physics.rotationDeg
+        )
+
+        effectView.step(dt, isSleeping = stateMachine.state == PetState.SLEEP)
+        syncWindowPositions()
+    }
+
+    private fun syncWindowPositions() {
+        if (!viewsAttached) return
+
+        val px = physics.x.toInt()
+        val py = physics.y.toInt()
+
+        if (petParams.x != px || petParams.y != py) {
+            petParams.x = px
+            petParams.y = py
+            try {
+                windowManager.updateViewLayout(petView, petParams)
+            } catch (_: Exception) {
+            }
+        }
+
+        val petCenterX = physics.x + physics.petSizePx * 0.5f
+        val effW = effectParams.width
+        val effH = effectParams.height
+        val rawEffX = (petCenterX - effW * 0.5f).toInt()
+        val maxEffX = (physics.screenWidth - effW).coerceAtLeast(0)
+        val clampedEffX = rawEffX.coerceIn(0, maxEffX)
+        val effY = (physics.y - effH + dpToPx(12)).toInt().coerceAtLeast(0)
+
+        val anchorNorm = if (effW > 0) (petCenterX - clampedEffX) / effW.toFloat() else 0.5f
+        effectView.updateBubbleAnchor(anchorNorm)
+
+        if (effectParams.x != clampedEffX || effectParams.y != effY) {
+            effectParams.x = clampedEffX
+            effectParams.y = effY
+            try {
+                windowManager.updateViewLayout(effectView, effectParams)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun updateScreenMetrics() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val metrics = windowManager.currentWindowMetrics
+            val bounds = metrics.bounds
+            val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+            )
+            physics.screenWidth = bounds.width()
+            physics.screenHeight = bounds.height()
+            physics.topInsetPx = insets.top
+            physics.bottomInsetPx = insets.bottom
+        } else {
+            @Suppress("DEPRECATION")
+            val display = windowManager.defaultDisplay
+            val size = Point()
+            @Suppress("DEPRECATION")
+            display.getRealSize(size)
+            physics.screenWidth = size.x
+            physics.screenHeight = size.y
+            physics.topInsetPx = dpToPx(28)
+            physics.bottomInsetPx = dpToPx(48)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (viewsAttached) {
+            updateScreenMetrics()
+            physics.clampToBounds()
+            syncWindowPositions()
+        }
+    }
+
+    override fun onSingleTap() {
+        stateMachine.onSingleTap()
+        physics.triggerTapBounce()
+        if (bubbleEnabled) {
+            effectView.spawnHearts(5)
+            effectView.showBubble(PetPrefs.pickRandomQuote(this, stateMachine.state), currentAnchorNorm())
+        }
+    }
+
+    override fun onDoubleTap() {
+        val wasSleeping = stateMachine.onDoubleTap()
+        physics.triggerTapBounce()
+        if (bubbleEnabled) {
+            effectView.spawnHearts(8)
+            val msg = if (wasSleeping) "唔…被你吵醒了啦！有罐罐嗎？" else "喵喵！最喜歡你摸摸了 ♥"
+            effectView.showBubble(msg, currentAnchorNorm())
+        }
+    }
+
+    override fun onDragStart(rawX: Float, rawY: Float) {
+        dragTouchOffsetX = rawX - physics.x
+        dragTouchOffsetY = rawY - physics.y
+        stateMachine.onStartDrag()
+        physics.beginDrag(physics.x, physics.y)
+        if (bubbleEnabled && Math.random() < 0.45) {
+            effectView.showBubble(PetPrefs.pickRandomQuote(this, PetState.DRAG), currentAnchorNorm())
+        }
+    }
+
+    override fun onDragMove(rawX: Float, rawY: Float) {
+        physics.moveDrag(rawX - dragTouchOffsetX, rawY - dragTouchOffsetY)
+        syncWindowPositions()
+    }
+
+    override fun onDragEnd() {
+        physics.endDrag(gravityEnabled, climbEnabled, stateMachine)
+    }
+
+    private fun currentAnchorNorm(): Float {
+        val petCenterX = physics.x + physics.petSizePx * 0.5f
+        val effW = effectParams.width
+        return if (effW > 0) ((petCenterX - effectParams.x) / effW.toFloat()).coerceIn(0.18f, 0.82f) else 0.5f
+    }
+
+    private fun createNotificationChannel() {
+        val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            getString(R.string.notif_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            setShowBadge(false)
+        }
+        mgr.createNotificationChannel(channel)
+    }
+
+    private fun updateNotification() {
+        val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        mgr.notify(NOTIF_ID, buildNotification())
+    }
+
+    private fun buildNotification(): Notification {
+        val openAppIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val toggleIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, PetOverlayService::class.java).apply { action = ACTION_TOGGLE_HIDE },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val resetIntent = PendingIntent.getService(
+            this,
+            2,
+            Intent(this, PetOverlayService::class.java).apply { action = ACTION_RESET_GROUND },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val stopIntent = PendingIntent.getService(
+            this,
+            3,
+            Intent(this, PetOverlayService::class.java).apply { action = ACTION_STOP },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val hideLabel = getString(if (isHidden) R.string.action_show else R.string.action_hide)
+        val contentText = getString(if (isHidden) R.string.notif_text_hidden else R.string.notif_text)
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(getString(R.string.notif_title))
+            .setContentText(contentText)
+            .setContentIntent(openAppIntent)
+            .setOngoing(true)
+            .addAction(0, hideLabel, toggleIntent)
+            .addAction(0, getString(R.string.action_ground), resetIntent)
+            .addAction(0, getString(R.string.action_stop), stopIntent)
+            .build()
+    }
+
+    private fun stopSelfAndCleanup() {
+        isRunning = false
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        if (viewsAttached) {
+            try {
+                windowManager.removeView(petView)
+            } catch (_: Exception) {
+            }
+            try {
+                windowManager.removeView(effectView)
+            } catch (_: Exception) {
+            }
+            viewsAttached = false
+        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        isRunning = false
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        if (viewsAttached) {
+            try {
+                windowManager.removeView(petView)
+            } catch (_: Exception) {
+            }
+            try {
+                windowManager.removeView(effectView)
+            } catch (_: Exception) {
+            }
+            viewsAttached = false
+        }
+        super.onDestroy()
+    }
+
+    private fun dpToPx(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
+}

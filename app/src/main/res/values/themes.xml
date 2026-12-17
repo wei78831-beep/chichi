@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.QiqiPet" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/caramel_brown</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorSecondary">@color/qiqi_bell_yellow</item>
+        <item name="colorOnSecondary">@color/warm_brown_text</item>
+        <item name="android:windowBackground">@color/cream_bg</item>
+        <item name="android:statusBarColor">@color/cream_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
