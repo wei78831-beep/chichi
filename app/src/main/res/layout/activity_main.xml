@@ -46,7 +46,7 @@
                     android:layout_marginTop="12dp"
                     android:text="@string/app_name"
                     android:textColor="@color/warm_brown_text"
-                    android:textSize="24sp"
+                    android:textSize="26sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -56,16 +56,16 @@
                     android:layout_marginTop="4dp"
                     android:text="@string/status_stopped"
                     android:textColor="@color/muted_brown_text"
-                    android:textSize="15sp"
+                    android:textSize="17sp"
                     android:textStyle="bold" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnTogglePet"
                     android:layout_width="match_parent"
-                    android:layout_height="54dp"
+                    android:layout_height="56dp"
                     android:layout_marginTop="16dp"
                     android:text="@string/btn_start_pet"
-                    android:textSize="16sp"
+                    android:textSize="17sp"
                     android:textStyle="bold"
                     app:backgroundTint="@color/caramel_brown"
                     app:cornerRadius="16dp" />
@@ -87,7 +87,7 @@
                         android:layout_weight="1"
                         android:text="@string/perm_missing"
                         android:textColor="@color/warm_brown_text"
-                        android:textSize="13sp" />
+                        android:textSize="14sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnGrantPermission"
@@ -96,6 +96,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/btn_grant_perm"
                         android:textColor="@color/qiqi_collar_red"
+                        android:textSize="14sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -106,7 +107,7 @@
                     android:gravity="center"
                     android:text="小提示：點一下會開心跳躍、點兩下叫醒牠、長按拖曳可以抓起來甩喔！"
                     android:textColor="@color/muted_brown_text"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -132,7 +133,7 @@
                     android:layout_height="wrap_content"
                     android:text="@string/section_behavior"
                     android:textColor="@color/warm_brown_text"
-                    android:textSize="17sp"
+                    android:textSize="19sp"
                     android:textStyle="bold" />
 
                 <LinearLayout
@@ -148,15 +149,15 @@
                         android:layout_weight="1"
                         android:text="@string/label_size"
                         android:textColor="@color/warm_brown_text"
-                        android:textSize="14sp" />
+                        android:textSize="16sp" />
 
                     <TextView
                         android:id="@+id/tvSizeValue"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="116 dp"
+                        android:text="120 dp"
                         android:textColor="@color/caramel_brown"
-                        android:textSize="14sp"
+                        android:textSize="16sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -165,9 +166,46 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:stepSize="4"
-                    android:value="116"
+                    android:value="120"
                     android:valueFrom="72"
-                    android:valueTo="168"
+                    android:valueTo="252"
+                    app:thumbColor="@color/qiqi_bell_yellow"
+                    app:trackColorActive="@color/caramel_brown"
+                    app:trackColorInactive="@color/soft_sand" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/label_font_size"
+                        android:textColor="@color/warm_brown_text"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/tvFontSizeValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="18 sp"
+                        android:textColor="@color/caramel_brown"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/sliderFontSize"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="2"
+                    android:value="18"
+                    android:valueFrom="12"
+                    android:valueTo="36"
                     app:thumbColor="@color/qiqi_bell_yellow"
                     app:trackColorActive="@color/caramel_brown"
                     app:trackColorInactive="@color/soft_sand" />
@@ -180,7 +218,7 @@
                     android:checked="true"
                     android:text="@string/switch_gravity"
                     android:textColor="@color/warm_brown_text"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/switchClimb"
@@ -190,7 +228,7 @@
                     android:checked="true"
                     android:text="@string/switch_climb"
                     android:textColor="@color/warm_brown_text"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/switchBubble"
@@ -200,7 +238,17 @@
                     android:checked="true"
                     android:text="@string/switch_bubble"
                     android:textColor="@color/warm_brown_text"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchAutoChat"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:checked="true"
+                    android:text="@string/switch_auto_chat"
+                    android:textColor="@color/warm_brown_text"
+                    android:textSize="16sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -234,7 +282,7 @@
                         android:layout_weight="1"
                         android:text="@string/section_quotes"
                         android:textColor="@color/warm_brown_text"
-                        android:textSize="17sp"
+                        android:textSize="19sp"
                         android:textStyle="bold" />
 
                     <com.google.android.material.button.MaterialButton
@@ -244,7 +292,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/btn_reset_quotes"
                         android:textColor="@color/muted_brown_text"
-                        android:textSize="12sp" />
+                        android:textSize="14sp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -271,15 +319,16 @@
                             android:hint="@string/hint_new_quote"
                             android:inputType="text"
                             android:maxLength="40"
-                            android:textSize="14sp" />
+                            android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnAddQuote"
                         android:layout_width="wrap_content"
-                        android:layout_height="52dp"
+                        android:layout_height="54dp"
                         android:layout_marginStart="8dp"
                         android:text="@string/btn_add_quote"
+                        android:textSize="15sp"
                         app:backgroundTint="@color/qiqi_bell_yellow"
                         app:cornerRadius="12dp"
                         android:textColor="@color/warm_brown_text"
@@ -292,7 +341,7 @@
                     android:layout_marginTop="10dp"
                     android:text="點台詞右側的 ✕ 可刪除："
                     android:textColor="@color/muted_brown_text"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
 
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/chipGroupQuotes"

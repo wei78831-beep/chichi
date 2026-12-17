@@ -11,9 +11,11 @@
     <string name="btn_grant_perm">前往開啟權限</string>
     <string name="section_behavior">外觀與物理設定</string>
     <string name="label_size">奇奇大小</string>
+    <string name="label_font_size">對話泡泡字體大小</string>
     <string name="switch_gravity">重力與丟拋物理（放開會掉落彈跳）</string>
     <string name="switch_climb">自動貼牆爬行（靠近螢幕兩側會攀爬）</string>
     <string name="switch_bubble">顯示對話泡泡與愛心特效</string>
+    <string name="switch_auto_chat">偶爾自己碎碎念（不點也會自動冒出對話）</string>
     <string name="section_quotes">奇奇的專屬台詞</string>
     <string name="hint_new_quote">輸入想讓奇奇說的話…</string>
     <string name="btn_add_quote">新增</string>

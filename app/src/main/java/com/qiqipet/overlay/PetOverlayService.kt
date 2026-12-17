@@ -19,6 +19,7 @@ import android.view.Gravity
 import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
+import kotlin.random.Random
 
 class PetOverlayService : Service(), PetView.Listener {
 
@@ -28,6 +29,7 @@ class PetOverlayService : Service(), PetView.Listener {
         const val ACTION_TOGGLE_HIDE = "com.qiqipet.overlay.ACTION_TOGGLE_HIDE"
         const val ACTION_RESET_GROUND = "com.qiqipet.overlay.ACTION_RESET_GROUND"
         const val ACTION_SETTINGS_CHANGED = "com.qiqipet.overlay.ACTION_SETTINGS_CHANGED"
+        const val ACTION_PREVIEW_BUBBLE = "com.qiqipet.overlay.ACTION_PREVIEW_BUBBLE"
 
         private const val CHANNEL_ID = "qiqi_pet_channel"
         private const val NOTIF_ID = 1001
@@ -49,6 +51,9 @@ class PetOverlayService : Service(), PetView.Listener {
     private var gravityEnabled = true
     private var climbEnabled = true
     private var bubbleEnabled = true
+    private var autoChatEnabled = true
+    private var bubbleTextSizeSp = PetPrefs.DEFAULT_BUBBLE_TEXT_SP
+    private var autoChatCooldown = 16f
     private var isHidden = false
 
     private var dragTouchOffsetX = 0f
@@ -118,6 +123,14 @@ class PetOverlayService : Service(), PetView.Listener {
                 reloadSettings()
                 return START_STICKY
             }
+
+            ACTION_PREVIEW_BUBBLE -> {
+                reloadSettings()
+                if (isRunning && viewsAttached && !isHidden && bubbleEnabled) {
+                    effectView.showBubble("字體 ${bubbleTextSizeSp}sp 看起來清楚嗎喵？", currentAnchorNorm())
+                }
+                return START_STICKY
+            }
         }
 
         if (!Settings.canDrawOverlays(this)) {
@@ -169,8 +182,7 @@ class PetOverlayService : Service(), PetView.Listener {
             gravity = Gravity.TOP or Gravity.START
         }
 
-        val effectWidth = dpToPx(240)
-        val effectHeight = dpToPx(130)
+        val (effectWidth, effectHeight) = computeEffectWindowSize()
         effectParams = WindowManager.LayoutParams(
             effectWidth,
             effectHeight,
@@ -183,6 +195,7 @@ class PetOverlayService : Service(), PetView.Listener {
             gravity = Gravity.TOP or Gravity.START
         }
 
+        effectView.setBubbleTextSizeSp(bubbleTextSizeSp)
         physics.initAtBottomCenter()
         syncWindowPositions()
 
@@ -191,24 +204,50 @@ class PetOverlayService : Service(), PetView.Listener {
         viewsAttached = true
     }
 
+    private fun computeEffectWindowSize(): Pair<Int, Int> {
+        val extra = (bubbleTextSizeSp - 16).coerceAtLeast(0)
+        val desiredW = dpToPx((240 + extra * 7).coerceIn(240, 360))
+        val maxScreenW = (physics.screenWidth - dpToPx(16)).coerceAtLeast(dpToPx(220))
+        val width = minOf(maxScreenW, desiredW)
+        val height = dpToPx((136 + extra * 8).coerceIn(136, 300))
+        return width to height
+    }
+
     private fun reloadSettings() {
         val newSizePx = dpToPx(PetPrefs.getPetSizeDp(this))
         gravityEnabled = PetPrefs.isGravityEnabled(this)
         climbEnabled = PetPrefs.isClimbEnabled(this)
         bubbleEnabled = PetPrefs.isBubbleEnabled(this)
+        autoChatEnabled = PetPrefs.isAutoChatEnabled(this)
+        bubbleTextSizeSp = PetPrefs.getBubbleTextSizeSp(this)
 
         val sizeChanged = physics.petSizePx != newSizePx
         physics.petSizePx = newSizePx
 
-        if (viewsAttached && sizeChanged) {
-            petParams.width = newSizePx
-            petParams.height = newSizePx
-            physics.clampToBounds()
-            try {
-                windowManager.updateViewLayout(petView, petParams)
-            } catch (_: Exception) {
+        if (viewsAttached) {
+            effectView.setBubbleTextSizeSp(bubbleTextSizeSp)
+            val (effW, effH) = computeEffectWindowSize()
+            val effSizeChanged = effectParams.width != effW || effectParams.height != effH
+            if (effSizeChanged) {
+                effectParams.width = effW
+                effectParams.height = effH
+                try {
+                    windowManager.updateViewLayout(effectView, effectParams)
+                } catch (_: Exception) {
+                }
             }
-            syncWindowPositions()
+            if (sizeChanged) {
+                petParams.width = newSizePx
+                petParams.height = newSizePx
+                physics.clampToBounds()
+                try {
+                    windowManager.updateViewLayout(petView, petParams)
+                } catch (_: Exception) {
+                }
+            }
+            if (sizeChanged || effSizeChanged) {
+                syncWindowPositions()
+            }
         }
     }
 
@@ -226,6 +265,25 @@ class PetOverlayService : Service(), PetView.Listener {
         )
 
         effectView.step(dt, isSleeping = stateMachine.state == PetState.SLEEP)
+
+        if (bubbleEnabled && autoChatEnabled && !effectView.isBubbleVisible) {
+            val canAutoChat = when (stateMachine.state) {
+                PetState.IDLE,
+                PetState.SIT_BLINK,
+                PetState.WALK,
+                PetState.CLIMB_LEFT,
+                PetState.CLIMB_RIGHT -> true
+                else -> false
+            }
+            if (canAutoChat) {
+                autoChatCooldown -= dt
+                if (autoChatCooldown <= 0f) {
+                    autoChatCooldown = 14f + Random.nextFloat() * 14f
+                    effectView.showBubble(PetPrefs.pickRandomQuote(this, stateMachine.state), currentAnchorNorm())
+                }
+            }
+        }
+
         syncWindowPositions()
     }
 
@@ -301,6 +359,7 @@ class PetOverlayService : Service(), PetView.Listener {
     override fun onSingleTap() {
         stateMachine.onSingleTap()
         physics.triggerTapBounce()
+        autoChatCooldown = 16f + Random.nextFloat() * 12f
         if (bubbleEnabled) {
             effectView.spawnHearts(5)
             effectView.showBubble(PetPrefs.pickRandomQuote(this, stateMachine.state), currentAnchorNorm())
@@ -310,6 +369,7 @@ class PetOverlayService : Service(), PetView.Listener {
     override fun onDoubleTap() {
         val wasSleeping = stateMachine.onDoubleTap()
         physics.triggerTapBounce()
+        autoChatCooldown = 16f + Random.nextFloat() * 12f
         if (bubbleEnabled) {
             effectView.spawnHearts(8)
             val msg = if (wasSleeping) "唔…被你吵醒了啦！有罐罐嗎？" else "喵喵！最喜歡你摸摸了 ♥"
@@ -322,6 +382,7 @@ class PetOverlayService : Service(), PetView.Listener {
         dragTouchOffsetY = rawY - physics.y
         stateMachine.onStartDrag()
         physics.beginDrag(physics.x, physics.y)
+        autoChatCooldown = 16f + Random.nextFloat() * 12f
         if (bubbleEnabled && Math.random() < 0.45) {
             effectView.showBubble(PetPrefs.pickRandomQuote(this, PetState.DRAG), currentAnchorNorm())
         }

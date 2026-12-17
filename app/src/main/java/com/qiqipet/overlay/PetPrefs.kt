@@ -9,11 +9,17 @@ object PetPrefs {
     private const val KEY_GRAVITY = "gravity_enabled"
     private const val KEY_CLIMB = "climb_enabled"
     private const val KEY_BUBBLE = "bubble_enabled"
+    private const val KEY_BUBBLE_TEXT_SP = "bubble_text_size_sp"
+    private const val KEY_AUTO_CHAT = "auto_chat_enabled"
     private const val KEY_QUOTES = "quotes_json"
 
-    const val DEFAULT_SIZE_DP = 116
+    const val DEFAULT_SIZE_DP = 120
     const val MIN_SIZE_DP = 72
-    const val MAX_SIZE_DP = 168
+    const val MAX_SIZE_DP = 252
+
+    const val DEFAULT_BUBBLE_TEXT_SP = 18
+    const val MIN_BUBBLE_TEXT_SP = 12
+    const val MAX_BUBBLE_TEXT_SP = 36
 
     val DEFAULT_QUOTES = listOf(
         "喵～本喵奇奇駕到！",
@@ -61,6 +67,23 @@ object PetPrefs {
         prefs(context).edit().putBoolean(KEY_BUBBLE, enabled).apply()
     }
 
+    fun getBubbleTextSizeSp(context: Context): Int =
+        prefs(context).getInt(KEY_BUBBLE_TEXT_SP, DEFAULT_BUBBLE_TEXT_SP)
+            .coerceIn(MIN_BUBBLE_TEXT_SP, MAX_BUBBLE_TEXT_SP)
+
+    fun setBubbleTextSizeSp(context: Context, sizeSp: Int) {
+        prefs(context).edit()
+            .putInt(KEY_BUBBLE_TEXT_SP, sizeSp.coerceIn(MIN_BUBBLE_TEXT_SP, MAX_BUBBLE_TEXT_SP))
+            .apply()
+    }
+
+    fun isAutoChatEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTO_CHAT, true)
+
+    fun setAutoChatEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_CHAT, enabled).apply()
+    }
+
     fun getQuotes(context: Context): List<String> {
         val raw = prefs(context).getString(KEY_QUOTES, null) ?: return DEFAULT_QUOTES
         return try {
@@ -95,6 +118,9 @@ object PetPrefs {
             if (dragQuotes.isNotEmpty() && Math.random() < 0.7) {
                 return dragQuotes.random()
             }
+        }
+        if ((state == PetState.CLIMB_LEFT || state == PetState.CLIMB_RIGHT) && Math.random() < 0.4) {
+            return "奇奇是壁虎貓，爬高高！"
         }
         return list.random()
     }

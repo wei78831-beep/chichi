@@ -30,9 +30,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGrantPermission: MaterialButton
     private lateinit var tvSizeValue: TextView
     private lateinit var sliderSize: Slider
+    private lateinit var tvFontSizeValue: TextView
+    private lateinit var sliderFontSize: Slider
     private lateinit var switchGravity: MaterialSwitch
     private lateinit var switchClimb: MaterialSwitch
     private lateinit var switchBubble: MaterialSwitch
+    private lateinit var switchAutoChat: MaterialSwitch
     private lateinit var etNewQuote: TextInputEditText
     private lateinit var btnAddQuote: MaterialButton
     private lateinit var btnResetQuotes: MaterialButton
@@ -75,9 +78,12 @@ class MainActivity : AppCompatActivity() {
         btnGrantPermission = findViewById(R.id.btnGrantPermission)
         tvSizeValue = findViewById(R.id.tvSizeValue)
         sliderSize = findViewById(R.id.sliderSize)
+        tvFontSizeValue = findViewById(R.id.tvFontSizeValue)
+        sliderFontSize = findViewById(R.id.sliderFontSize)
         switchGravity = findViewById(R.id.switchGravity)
         switchClimb = findViewById(R.id.switchClimb)
         switchBubble = findViewById(R.id.switchBubble)
+        switchAutoChat = findViewById(R.id.switchAutoChat)
         etNewQuote = findViewById(R.id.etNewQuote)
         btnAddQuote = findViewById(R.id.btnAddQuote)
         btnResetQuotes = findViewById(R.id.btnResetQuotes)
@@ -89,9 +95,14 @@ class MainActivity : AppCompatActivity() {
         sliderSize.value = sizeDp.toFloat()
         tvSizeValue.text = "$sizeDp dp"
 
+        val fontSp = PetPrefs.getBubbleTextSizeSp(this)
+        sliderFontSize.value = fontSp.toFloat()
+        tvFontSizeValue.text = "$fontSp sp"
+
         switchGravity.isChecked = PetPrefs.isGravityEnabled(this)
         switchClimb.isChecked = PetPrefs.isClimbEnabled(this)
         switchBubble.isChecked = PetPrefs.isBubbleEnabled(this)
+        switchAutoChat.isChecked = PetPrefs.isAutoChatEnabled(this)
 
         currentQuotes = PetPrefs.getQuotes(this).toMutableList()
         renderQuotesChips()
@@ -118,6 +129,22 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        sliderFontSize.addOnChangeListener { _, value, fromUser ->
+            val fontSp = value.toInt()
+            tvFontSizeValue.text = "$fontSp sp"
+            if (fromUser) {
+                PetPrefs.setBubbleTextSizeSp(this, fontSp)
+                notifyServiceSettingsChanged()
+            }
+        }
+
+        sliderFontSize.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) = Unit
+            override fun onStopTrackingTouch(slider: Slider) {
+                notifyServicePreviewBubble()
+            }
+        })
+
         switchGravity.setOnCheckedChangeListener { _, isChecked ->
             PetPrefs.setGravityEnabled(this, isChecked)
             notifyServiceSettingsChanged()
@@ -130,6 +157,11 @@ class MainActivity : AppCompatActivity() {
 
         switchBubble.setOnCheckedChangeListener { _, isChecked ->
             PetPrefs.setBubbleEnabled(this, isChecked)
+            notifyServiceSettingsChanged()
+        }
+
+        switchAutoChat.setOnCheckedChangeListener { _, isChecked ->
+            PetPrefs.setAutoChatEnabled(this, isChecked)
             notifyServiceSettingsChanged()
         }
 
@@ -159,6 +191,7 @@ class MainActivity : AppCompatActivity() {
         for (quote in currentQuotes) {
             val chip = Chip(this).apply {
                 text = quote
+                textSize = 15f
                 isCloseIconVisible = currentQuotes.size > 1
                 setChipBackgroundColorResource(R.color.chip_bg)
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.warm_brown_text))
@@ -213,6 +246,14 @@ class MainActivity : AppCompatActivity() {
         if (!PetOverlayService.isRunning) return
         val intent = Intent(this, PetOverlayService::class.java).apply {
             action = PetOverlayService.ACTION_SETTINGS_CHANGED
+        }
+        startService(intent)
+    }
+
+    private fun notifyServicePreviewBubble() {
+        if (!PetOverlayService.isRunning) return
+        val intent = Intent(this, PetOverlayService::class.java).apply {
+            action = PetOverlayService.ACTION_PREVIEW_BUBBLE
         }
         startService(intent)
     }

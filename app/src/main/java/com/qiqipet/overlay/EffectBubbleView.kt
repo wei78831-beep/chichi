@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.util.TypedValue
 import android.view.View
 import kotlin.math.sin
 import kotlin.random.Random
@@ -42,6 +43,7 @@ class EffectBubbleView(context: Context) : View(context) {
     private var bubbleLife = 0f
     private var bubbleMaxLife = 2.6f
     private var bubbleAnchorXNorm = 0.5f // 0..1 relative to this view's width
+    private var textSizeSp = PetPrefs.DEFAULT_BUBBLE_TEXT_SP
 
     private var zzzCooldown = 0f
 
@@ -63,7 +65,11 @@ class EffectBubbleView(context: Context) : View(context) {
 
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#3A261B")
-        textSize = 13.5f * density
+        textSize = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            PetPrefs.DEFAULT_BUBBLE_TEXT_SP.toFloat(),
+            resources.displayMetrics
+        )
         isFakeBoldText = true
     }
 
@@ -83,6 +89,21 @@ class EffectBubbleView(context: Context) : View(context) {
 
     val hasActiveEffects: Boolean
         get() = bubbleText != null || hearts.isNotEmpty() || zzzList.isNotEmpty()
+
+    val isBubbleVisible: Boolean
+        get() = bubbleText != null
+
+    fun setBubbleTextSizeSp(sizeSp: Int) {
+        val clamped = sizeSp.coerceIn(PetPrefs.MIN_BUBBLE_TEXT_SP, PetPrefs.MAX_BUBBLE_TEXT_SP)
+        if (textSizeSp == clamped) return
+        textSizeSp = clamped
+        textPaint.textSize = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            clamped.toFloat(),
+            resources.displayMetrics
+        )
+        invalidate()
+    }
 
     fun showBubble(text: String, anchorXNorm: Float) {
         bubbleText = text
@@ -213,9 +234,11 @@ class EffectBubbleView(context: Context) : View(context) {
         val alphaFactor = minOf(fadeIn, fadeOut)
         val alphaInt = (alphaFactor * 255).toInt().coerceIn(0, 255)
 
-        val padH = 12f * density
-        val padV = 8f * density
-        val maxTextWidth = (width - 28f * density).toInt().coerceAtLeast((80 * density).toInt())
+        val extraScale = (textSizeSp - 14).coerceAtLeast(0)
+        val padH = (12f + extraScale * 0.35f) * density
+        val padV = (8f + extraScale * 0.25f) * density
+        val maxTextWidth = (width - padH * 2f - 16f * density).toInt()
+            .coerceAtLeast((80f * density).toInt())
 
         val layout = StaticLayout.Builder.obtain(text, 0, text.length, textPaint, maxTextWidth)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
@@ -227,16 +250,17 @@ class EffectBubbleView(context: Context) : View(context) {
             contentW = maxOf(contentW, layout.getLineWidth(i))
         }
         val boxW = (contentW + padH * 2f).coerceAtMost(width - 12f * density)
-        val boxH = layout.height + padV * 2f
         val tailH = 8f * density
+        val maxBoxH = (height - tailH - 12f * density).coerceAtLeast(32f * density)
+        val boxH = (layout.height + padV * 2f).coerceAtMost(maxBoxH)
 
         val anchorX = (width * bubbleAnchorXNorm).coerceIn(22f * density, width - 22f * density)
-        val boxLeft = (anchorX - boxW * 0.5f).coerceIn(6f * density, width - boxW - 6f * density)
+        val boxLeft = (anchorX - boxW * 0.5f).coerceIn(6f * density, (width - boxW - 6f * density).coerceAtLeast(6f * density))
         val boxBottom = height - tailH - 6f * density
         val boxTop = (boxBottom - boxH).coerceAtLeast(6f * density)
 
         bubbleRect.set(boxLeft, boxTop, boxLeft + boxW, boxBottom)
-        val radius = 14f * density
+        val radius = (14f + extraScale * 0.25f) * density
 
         bubbleShadowPaint.alpha = (38 * alphaFactor).toInt()
         bubbleFillPaint.alpha = alphaInt
