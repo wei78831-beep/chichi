@@ -32,10 +32,15 @@ class PetView(
         "idle_2" to loadBitmap(R.drawable.qiqi_idle_2),
         "walk_1" to loadBitmap(R.drawable.qiqi_walk_1),
         "walk_2" to loadBitmap(R.drawable.qiqi_walk_2),
+        "walk_3" to loadBitmap(R.drawable.qiqi_walk_3),
+        "walk_4" to loadBitmap(R.drawable.qiqi_walk_4),
         "happy" to loadBitmap(R.drawable.qiqi_happy),
         "sleep" to loadBitmap(R.drawable.qiqi_sleep),
         "drag" to loadBitmap(R.drawable.qiqi_drag),
-        "climb" to loadBitmap(R.drawable.qiqi_climb)
+        "climb_1" to loadBitmap(R.drawable.qiqi_climb_1),
+        "climb_2" to loadBitmap(R.drawable.qiqi_climb_2),
+        "climb_3" to loadBitmap(R.drawable.qiqi_climb_3),
+        "climb_4" to loadBitmap(R.drawable.qiqi_climb_4)
     )
 
     private var currentState: PetState = PetState.IDLE
@@ -95,7 +100,7 @@ class PetView(
 
         when (currentState) {
             PetState.WALK -> {
-                offsetY = -abs(sin(animTime * 9.5f)) * height * 0.035f
+                offsetY = -abs(sin(animTime * 6.0f * Math.PI.toFloat() * 0.5f)) * height * 0.015f
             }
             PetState.HAPPY -> {
                 val jumpPhase = abs(sin(animTime * 7.5f))
@@ -114,10 +119,7 @@ class PetView(
             PetState.DRAG -> {
                 extraRot += sin(animTime * 8.0f) * 3.5f
             }
-            PetState.CLIMB_LEFT, PetState.CLIMB_RIGHT -> {
-                offsetY = sin(animTime * 7.0f) * height * 0.02f
-            }
-            PetState.FALL -> Unit
+            PetState.CLIMB_LEFT, PetState.CLIMB_RIGHT, PetState.FALL -> Unit
         }
 
         canvas.save()
@@ -157,13 +159,16 @@ class PetView(
                 if (cycle < 0.7f) "idle_2" else "idle_1"
             }
             PetState.WALK -> {
-                val step = ((animTime * 5.2f).toInt()) % 2
-                if (step == 0) "walk_1" else "walk_2"
+                val step = ((animTime * 6.0f).toInt()) % 4
+                "walk_${step + 1}"
             }
             PetState.HAPPY -> "happy"
             PetState.SLEEP -> "sleep"
             PetState.DRAG, PetState.FALL -> "drag"
-            PetState.CLIMB_LEFT, PetState.CLIMB_RIGHT -> "climb"
+            PetState.CLIMB_LEFT, PetState.CLIMB_RIGHT -> {
+                val step = ((animTime * 5.4f).toInt()) % 4
+                "climb_${step + 1}"
+            }
         }
     }
 

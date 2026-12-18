@@ -1,6 +1,7 @@
 package com.qiqipet.overlay
 
 import kotlin.math.abs
+import kotlin.math.sin
 
 class PetPhysics {
     var x: Float = 0f
@@ -114,6 +115,14 @@ class PetPhysics {
             PetState.DRAG -> Unit
 
             PetState.FALL -> {
+                if (stateMachine.pendingWallHopDir != 0) {
+                    val dir = stateMachine.pendingWallHopDir
+                    stateMachine.pendingWallHopDir = 0
+                    vx = dir * petSizePx * 0.85f
+                    vy = -petSizePx * 0.55f
+                    scaleX = 0.94f
+                    scaleY = 1.06f
+                }
                 if (!gravityEnabled) {
                     vx = 0f
                     vy = 0f
@@ -193,9 +202,9 @@ class PetPhysics {
             PetState.CLIMB_LEFT, PetState.CLIMB_RIGHT -> {
                 val isLeftWall = stateMachine.state == PetState.CLIMB_LEFT
                 x = if (isLeftWall) minX else maxX
-                val climbSpeed = petSizePx * 0.34f
-                val dirY = if (stateMachine.climbUp) -1f else 1f
-                y += dirY * climbSpeed * dt
+                val pulse = 1f + 0.22f * sin(stateMachine.animTime * 5.4f * Math.PI.toFloat())
+                val climbSpeed = petSizePx * 0.36f * pulse
+                y -= climbSpeed * dt
 
                 if (y <= minY) {
                     y = minY

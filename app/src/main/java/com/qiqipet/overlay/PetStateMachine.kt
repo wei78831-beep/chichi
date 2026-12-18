@@ -20,6 +20,7 @@ class PetStateMachine {
 
     var facingRight: Boolean = true
     var climbUp: Boolean = true
+    var pendingWallHopDir: Int = 0
     var stateTimer: Float = 0f
     var stateDuration: Float = 2.5f
     var animTime: Float = 0f
@@ -58,9 +59,10 @@ class PetStateMachine {
     fun onHitClimbLimit(atTop: Boolean, isLeftWall: Boolean) {
         if (state != PetState.CLIMB_LEFT && state != PetState.CLIMB_RIGHT) return
         if (atTop) {
-            climbUp = false
+            pendingWallHopDir = if (isLeftWall) 1 else -1
+            facingRight = isLeftWall
+            enterState(PetState.FALL, 999f)
         } else {
-            // Reached bottom while climbing down -> return to ground idle/walk
             facingRight = isLeftWall
             enterState(PetState.WALK, Random.nextFloat() * 3.0f + 2.0f)
         }
@@ -82,9 +84,10 @@ class PetStateMachine {
     fun onAttachWall(isLeftWall: Boolean) {
         state = if (isLeftWall) PetState.CLIMB_LEFT else PetState.CLIMB_RIGHT
         facingRight = !isLeftWall
-        climbUp = Random.nextBoolean()
+        climbUp = true
+        pendingWallHopDir = 0
         stateTimer = 0f
-        stateDuration = Random.nextFloat() * 3.5f + 2.5f
+        stateDuration = Random.nextFloat() * 3.5f + 3.0f
     }
 
     fun onSingleTap() {
@@ -118,17 +121,10 @@ class PetStateMachine {
     private fun pickNextAutonomousState(onGround: Boolean, climbEnabled: Boolean) {
         when (state) {
             PetState.CLIMB_LEFT, PetState.CLIMB_RIGHT -> {
-                if (Random.nextFloat() < 0.45f) {
-                    // Flip climb direction
-                    climbUp = !climbUp
-                    stateTimer = 0f
-                    stateDuration = Random.nextFloat() * 2.5f + 1.8f
-                } else {
-                    // Drop or climb down back to floor
-                    climbUp = false
-                    stateTimer = 0f
-                    stateDuration = 2.0f
-                }
+                val isLeftWall = state == PetState.CLIMB_LEFT
+                pendingWallHopDir = if (isLeftWall) 1 else -1
+                facingRight = isLeftWall
+                enterState(PetState.FALL, 999f)
             }
 
             PetState.HAPPY -> {

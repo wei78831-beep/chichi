@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.PixelFormat
@@ -19,6 +21,7 @@ import android.view.Gravity
 import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import kotlin.random.Random
 
 class PetOverlayService : Service(), PetView.Listener {
@@ -60,20 +63,65 @@ class PetOverlayService : Service(), PetView.Listener {
     private var dragTouchOffsetY = 0f
 
     private var lastFrameNanos = 0L
+    private var accumulatedDt = 0f
+    private var isLoopActive = false
+    private var isScreenOn = true
     private var viewsAttached = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    isScreenOn = false
+                    stopFrameLoop()
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    isScreenOn = true
+                    startFrameLoop()
+                }
+            }
+        }
+    }
+
+    private fun targetFrameIntervalSec(): Float {
+        if (effectView.hasActiveEffects) return 0f
+        return when (stateMachine.state) {
+            PetState.DRAG, PetState.FALL, PetState.HAPPY -> 0f
+            PetState.WALK, PetState.CLIMB_LEFT, PetState.CLIMB_RIGHT -> 1f / 30f
+            PetState.IDLE, PetState.SIT_BLINK, PetState.SLEEP -> 1f / 15f
+        }
+    }
+
+    private fun startFrameLoop() {
+        if (!isRunning || !viewsAttached || isHidden || !isScreenOn || isLoopActive) return
+        isLoopActive = true
+        lastFrameNanos = 0L
+        accumulatedDt = 0f
+        Choreographer.getInstance().postFrameCallback(frameCallback)
+    }
+
+    private fun stopFrameLoop() {
+        isLoopActive = false
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+    }
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
-            if (!isRunning || !viewsAttached) return
+            if (!isLoopActive || !isRunning || !viewsAttached || isHidden || !isScreenOn) {
+                isLoopActive = false
+                return
+            }
 
             if (lastFrameNanos == 0L) {
                 lastFrameNanos = frameTimeNanos
             }
-            val dt = ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            val rawDt = ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
             lastFrameNanos = frameTimeNanos
+            accumulatedDt += rawDt
 
-            if (!isHidden) {
-                stepSimulation(dt)
+            if (accumulatedDt >= targetFrameIntervalSec()) {
+                stepSimulation(accumulatedDt.coerceAtMost(0.08f))
+                accumulatedDt = 0f
             }
 
             Choreographer.getInstance().postFrameCallback(this)
@@ -86,6 +134,11 @@ class PetOverlayService : Service(), PetView.Listener {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -101,6 +154,7 @@ class PetOverlayService : Service(), PetView.Listener {
                     val visibility = if (isHidden) android.view.View.GONE else android.view.View.VISIBLE
                     petView.visibility = visibility
                     effectView.visibility = visibility
+                    if (isHidden) stopFrameLoop() else startFrameLoop()
                     updateNotification()
                 }
                 return START_STICKY
@@ -114,6 +168,7 @@ class PetOverlayService : Service(), PetView.Listener {
                     physics.initAtBottomCenter()
                     stateMachine.onResetToGround()
                     syncWindowPositions()
+                    startFrameLoop()
                     updateNotification()
                 }
                 return START_STICKY
@@ -144,8 +199,7 @@ class PetOverlayService : Service(), PetView.Listener {
         if (!viewsAttached) {
             setupOverlayViews()
             isRunning = true
-            lastFrameNanos = 0L
-            Choreographer.getInstance().postFrameCallback(frameCallback)
+            startFrameLoop()
             if (bubbleEnabled) {
                 effectView.showBubble("喵～奇奇來陪你囉！", 0.5f)
             }
@@ -466,7 +520,7 @@ class PetOverlayService : Service(), PetView.Listener {
 
     private fun stopSelfAndCleanup() {
         isRunning = false
-        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        stopFrameLoop()
         if (viewsAttached) {
             try {
                 windowManager.removeView(petView)
@@ -484,7 +538,11 @@ class PetOverlayService : Service(), PetView.Listener {
 
     override fun onDestroy() {
         isRunning = false
-        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        stopFrameLoop()
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: Exception) {
+        }
         if (viewsAttached) {
             try {
                 windowManager.removeView(petView)
